@@ -30,7 +30,7 @@
   /* ---------- intro ---------- */
   #intro{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 40%,#7a2c58 0%,var(--night) 70%);
     color:#ffe9f0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
-    padding:2rem;transition:opacity 1.6s ease, visibility 1.6s;cursor:pointer}
+    padding:2rem;transition:opacity 1.6s ease, visibility 1.6s;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   #intro.gone{opacity:0;visibility:hidden}
   #intro .small{letter-spacing:.35em;text-transform:uppercase;font-size:.78rem;opacity:.7}
   #intro h1{font-size:clamp(3.6rem,17vw,6.5rem);line-height:1.1;margin:.6rem 0 1.4rem;color:#ffd3e1;
@@ -111,6 +111,29 @@
 
 <button id="music" aria-label="music">♪</button>
 <audio id="song" src="song.mp3" loop preload="auto"></audio>
+<script>
+(function(){
+  var intro = document.getElementById('intro'), song = document.getElementById('song'), mbtn = document.getElementById('music'), opened = false;
+  function fadeVol(to, ms){ var from = song.volume, t0 = Date.now();
+    (function step(){ var p = Math.min(1, (Date.now()-t0)/ms); song.volume = from + (to-from)*p; if(p < 1) setTimeout(step, 50); })(); }
+  function open(e){
+    if(opened) return; opened = true;
+    if(e && e.cancelable) e.preventDefault();
+    intro.classList.add('gone'); document.body.classList.remove('locked');
+    try {
+      song.volume = 0.05;
+      var p = song.play();
+      mbtn.classList.add('on');
+      if(p && p.then) p.then(function(){ fadeVol(0.85, 3000); }).catch(function(){});
+      else fadeVol(0.85, 3000);
+    } catch(err) {}
+  }
+  intro.addEventListener('touchend', open, {passive:false});
+  intro.addEventListener('pointerup', open);
+  intro.addEventListener('click', open);
+  mbtn.addEventListener('click', function(){ song.muted = !song.muted; mbtn.classList.toggle('muted', song.muted); });
+})();
+</script>
 
 <section id="since">
   <div class="eyebrow">Since December 6, 2023</div>
@@ -174,14 +197,7 @@ const SKIRT = "data:image/webp;base64,UklGRryPAABXRUJQVlA4WAoAAAAQAAAAGgIAzwIAQU
 const START = new Date(2023, 11, 6, 0, 0, 0);
 
 /* ---------- intro + music ---------- */
-const intro = document.getElementById('intro'), song = document.getElementById('song'), mbtn = document.getElementById('music');
-intro.addEventListener('click', () => {
-  intro.classList.add('gone'); document.body.classList.remove('locked');
-  song.volume = 0; song.play().then(()=>{ mbtn.classList.add('on'); fadeVol(0.85, 3000); }).catch(()=>{});
-});
-function fadeVol(to, ms){ const from=song.volume, t0=performance.now();
-  (function step(t){ const p=Math.min(1,(t-t0)/ms); song.volume=from+(to-from)*p; if(p<1) requestAnimationFrame(step); })(t0); }
-mbtn.addEventListener('click', () => { song.muted = !song.muted; mbtn.classList.toggle('muted', song.muted); });
+
 
 /* ---------- counter ---------- */
 const pad = n => String(n).padStart(2,'0');
@@ -306,12 +322,13 @@ document.querySelectorAll('#letter .line').forEach((el,i) => { el.style.transiti
   }
 
   function go(){
-    if(state!=='idle' || !img.complete) return;
+    if(state!=='idle' || !img.complete || !imgBox) return;
     build(); tapqr.style.display='none'; top.style.opacity='0';
     state='morph'; t0=performance.now();
     if(navigator.vibrate) navigator.vibrate([30,40,30]);
   }
-  cv.addEventListener('click', go);
+  ['touchend','pointerup','click'].forEach(function(ev){ cv.addEventListener(ev, go, ev==='touchend' ? {passive:true} : false); });
+  tapqr.style.pointerEvents='auto'; tapqr.addEventListener('click', go);
   addEventListener('resize', () => { layout(); if(state!=='idle' && state!=='morph') build(); });
   const start = () => { layout(); requestAnimationFrame(frame); };
   img.complete ? start() : img.onload = start;
